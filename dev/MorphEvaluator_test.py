@@ -39,7 +39,7 @@ for file_path in [parent_1_file_path, parent_2_file_path, morph_output_file_path
 p1, p2, morph = embeddings[0], embeddings[1], embeddings[2]
 
 # Evaluate morph quality using cosine distance explicitly
-metrics_cosine = MorphEvaluator.compute_morph_QA(
+metrics_cosine = MorphEvaluator.compute_morph_QA_metric(
     parent_emb_1=p1,
     parent_emb_2=p2,
     morph_emb=morph,
@@ -49,14 +49,14 @@ metrics_cosine = MorphEvaluator.compute_morph_QA(
 print("Cosine QA metrics:", metrics_cosine)
 
 # Optional comparison metrics
-metrics_euclidean = MorphEvaluator.compute_morph_QA(
+metrics_euclidean = MorphEvaluator.compute_morph_QA_metric(
     parent_emb_1=p1,
     parent_emb_2=p2,
     morph_emb=morph,
     metric=distance.euclidean,
     normalize=True,
 )
-metrics_cityblock = MorphEvaluator.compute_morph_QA(
+metrics_cityblock = MorphEvaluator.compute_morph_QA_metric(
     parent_emb_1=p1,
     parent_emb_2=p2,
     morph_emb=morph,
