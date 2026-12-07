@@ -1,5 +1,6 @@
 # Libraries
 import seaborn as sns
+from typing import Literal
 import matplotlib.pyplot as plt
 import numpy as np
 import json, hashlib, os, umap
@@ -220,3 +221,50 @@ def Dataset_Dim_Reduction(dataset, output_plot_dir, n_components=2, n_neighbors=
         run_LLE(X=X, y=y, n_components=n_components, n_neighbors=n_neighbors, output_plot_dir=output_plot_dir, plot=plot, show_plots=show_plots)
                 
     print("Embedding Dim Reduction completed...")
+
+
+# ==============================================
+# ---    Dataset Dim Reduction Pipeline      ---
+# ==============================================
+#Tue 02 December 11:35:25 GMT by MAPA
+def project_points_to_dims(
+    points: np.ndarray,
+    n_components: Literal[2, 3] = 2,
+    reducer: Literal["pca", "umap"] = "pca",
+    random_state: int = 42,
+) -> np.ndarray:
+    """
+    Project an array of shape (N, D) into 2D or 3D space.
+
+    If N <= n_components, pads or uses PCA safely so small triplets like
+    [P1, P2, Morph] do not fail during dimensionality reduction.
+    """
+    arr = np.asarray(points, dtype=np.float64)
+    if arr.ndim != 2:
+        raise ValueError(f"Expected 2D array of shape (N, D), got shape {arr.shape}")
+
+    if arr.shape[1] == n_components:
+        return arr
+
+    if arr.shape[0] <= n_components:
+        # For tiny point sets (e.g., 3 points), PCA with min(n_samples, n_features)
+        # avoids rank/component errors and pads missing axes with zeros if needed.
+        max_k = min(arr.shape[0], arr.shape[1], n_components)
+        pca = PCA(n_components=max_k, random_state=random_state)
+        reduced = pca.fit_transform(arr)
+        if reduced.shape[1] < n_components:
+            pad_width = n_components - reduced.shape[1]
+            reduced = np.pad(reduced, ((0, 0), (0, pad_width)), mode="constant")
+        return reduced
+
+    if reducer == "umap":
+        n_neighbors = max(2, min(15, arr.shape[0] - 1))
+        model = umap.UMAP(
+            n_components=n_components,
+            n_neighbors=n_neighbors,
+            random_state=random_state,
+        )
+        return np.asarray(model.fit_transform(arr), dtype=np.float64)
+
+    pca = PCA(n_components=n_components, random_state=random_state)
+    return np.asarray(pca.fit_transform(arr), dtype=np.float64)

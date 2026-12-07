@@ -43,6 +43,7 @@ output/
 data/*
 !data/.gitkeep
 !data/scripts
+!data/test_data
 
 # --- Output directory files:
 outputs/**

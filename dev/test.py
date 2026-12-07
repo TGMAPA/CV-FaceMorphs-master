@@ -1,47 +1,42 @@
-import torch
-import torch.nn as nn
+from argparse import Namespace
+from pathlib import Path
+import subprocess
+import sys
+import os
 
-print("PyTorch:", torch.__version__)
-print("CUDA:", torch.version.cuda)
-print("cuDNN:", torch.backends.cudnn.version())
-print("cuDNN available:", torch.backends.cudnn.is_available())
-print("cuDNN enabled:", torch.backends.cudnn.enabled)
-print("GPU:", torch.cuda.get_device_name(0))
+parent_1_file_path = "data/test_data/Sb2.png"
+parent_2_file_path = "data/test_data/Sb1.png"
+morph_output_file_path = "morph_tester_eval.png"
 
-device = "cuda"
+env = os.environ.copy()
+env["CUDA_LAUNCH_BLOCKING"] = "1"
+env["TORCH_CUDNN_V8_API_ENABLED"] = "0"
 
-# Test 1: Matrix multiplication
-print("\n[1] Matrix multiplication", flush=True)
+if not Path(morph_output_file_path).is_file():
+    worker_code = """
+import sys
+from argparse import Namespace
+from src.face_morphing.libs import LIB_MorphGAN
 
-a = torch.randn(512, 512, device=device)
-b = torch.randn(512, 512, device=device)
+params = Namespace(
+Sb1=sys.argv[1],
+Sb2=sys.argv[2],
+Morph=sys.argv[3],
+Alpha=float(sys.argv[4]),
+)
+LIB_MorphGAN.MorphFace(params)
+"""
 
-c = a @ b
-torch.cuda.synchronize()
-
-print("[1] OK", flush=True)
-
-# Test 2: Convolution with cuDNN enabled
-print("\n[2] Convolution with cuDNN enabled", flush=True)
-
-torch.backends.cudnn.enabled = True
-
-x = torch.randn(1, 3, 256, 256, device=device)
-conv = nn.Conv2d(3, 64, 3, padding=1).to(device)
-
-y = conv(x)
-torch.cuda.synchronize()
-
-print("[2] OK:", y.shape, flush=True)
-
-# Test 3: Convolution with cuDNN disabled
-print("\n[3] Convolution with cuDNN disabled", flush=True)
-
-torch.backends.cudnn.enabled = False
-
-y = conv(x)
-torch.cuda.synchronize()
-
-print("[3] OK:", y.shape, flush=True)
-
-print("\nALL TESTS PASSED", flush=True)
+    subprocess.run(
+        [
+            sys.executable,
+            "-c",
+            worker_code,
+            parent_1_file_path,
+            parent_2_file_path,
+            morph_output_file_path,
+            "0.5",
+        ],
+        env=env,
+        check=True,
+    )
