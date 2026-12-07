@@ -1,6 +1,7 @@
 from argparse import Namespace
 from pathlib import Path
 from scipy.spatial import distance
+import numpy as np
 import faulthandler
 faulthandler.enable()
 
@@ -31,8 +32,9 @@ for file_path in [parent_1_file_path, parent_2_file_path, morph_output_file_path
         model="Facenet512",
         detector_backend="skip",
     )
-    if status and output is not None:
-        embeddings.append(output)
+    if status and output:
+        vec = output[0]["embedding"] if isinstance(output, list) else output["embedding"]
+        embeddings.append(np.asarray(vec, dtype=np.float64))
     else:
         raise RuntimeError(f"Failed to generate embedding for: {file_path}")
 

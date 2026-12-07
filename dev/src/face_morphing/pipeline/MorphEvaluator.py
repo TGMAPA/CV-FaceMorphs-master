@@ -166,8 +166,8 @@ class MorphEvaluator:
             dims: Target plot dimensionality (2 or 3).
             reducer: Dimensionality reduction backend ('pca' or 'umap') when
                 coords_2d_or_3d is not provided.
-            metric: Distance function passed to compute_morph_QA.
-            normalize: Whether to normalize embeddings in compute_morph_QA.
+            metric: Distance function passed to compute_morph_QA_metric.
+            normalize: Whether to normalize embeddings in compute_morph_QA_metric.
             coords_2d_or_3d: Optional pre-reduced coordinates dict with keys
                 'p1', 'p2', and 'morph' (each of length `dims`), allowing direct
                 use of coordinates already saved in a JSON file.
@@ -185,7 +185,7 @@ class MorphEvaluator:
         metrics = (
             precomputed_metrics
             if precomputed_metrics is not None
-            else cls.compute_morph_QA(
+            else cls.compute_morph_QA_metric(
                 parent_emb_1=parent_emb_1,
                 parent_emb_2=parent_emb_2,
                 morph_emb=morph_emb,
@@ -361,9 +361,9 @@ class MorphEvaluator:
             dims: Target plot dimensionality (2 or 3).
             reducer: Dimensionality reduction backend ('pca' or 'umap') used when
                 pre-reduced coordinates are not supplied in records.
-            metric: Distance function passed to compute_morph_QA if metrics are
+            metric: Distance function passed to compute_morph_QA_metric if metrics are
                 not already precomputed.
-            normalize: Whether to normalize embeddings in compute_morph_QA.
+            normalize: Whether to normalize embeddings in compute_morph_QA_metric.
             color_by: Coloring criterion ('cluster', 'balance_error', or
                 'morph_qa_score').
             connect_to_parents: Whether to draw lines from each morph to both
@@ -421,7 +421,7 @@ class MorphEvaluator:
             if "metrics" in rec and isinstance(rec["metrics"], dict):
                 qa = rec["metrics"]
             else:
-                qa = cls.compute_morph_QA(
+                qa = cls.compute_morph_QA_metric(
                     parent_emb_1=rec["parent_1"],
                     parent_emb_2=rec["parent_2"],
                     morph_emb=rec["morph"],
