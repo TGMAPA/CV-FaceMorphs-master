@@ -134,8 +134,8 @@ def exec_morph_evalutor_test(
 def main():
     for alpha in [0.1,0.2,0.3,0.4,0.5,0.6,0.7,0.8,0.9]:
         exec_morph_evalutor_test(
-            parent_1_file_path = "data/test_data/Sb2.png",
-            parent_2_file_path = "data/test_data/Sb1.png",
+            parent_1_file_path = "data/test_data/img5.jpg",
+            parent_2_file_path = "data/test_data/img10.jpg",
             morph_output_file_path = "morph_tester_eval.png",
             morph_alpha = alpha,
             encoder_model="Facenet512",
