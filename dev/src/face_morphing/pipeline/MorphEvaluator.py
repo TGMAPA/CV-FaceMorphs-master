@@ -2,6 +2,8 @@
 import numpy as np
 import pandas as pd
 import matplotlib.pyplot as plt
+from matplotlib.gridspec import GridSpec
+from PIL import Image
 from scipy.spatial import distance
 from typing import Callable, Dict, List, Literal, Optional, Sequence, Tuple
 
@@ -25,6 +27,44 @@ class MorphEvaluator:
             if norm > 0.0:
                 vec = vec / norm
         return vec
+
+    # Mondya 7 Dec 18:03:25 GMT by MAPA
+    @staticmethod
+    def _load_rgb_image(img_path: Optional[str]) -> Optional[np.ndarray]:
+        if not img_path:
+            return None
+        try:
+            with Image.open(img_path) as img:
+                return np.asarray(img.convert("RGB"))
+        except Exception:
+            return None
+
+    # Mondya 7 Dec 18:03:25 GMT by MAPA
+    # Render parent/morph reference thumbnails in a 3-column bottom strip.
+    @staticmethod
+    def _render_reference_strip(fig: plt.Figure, gs_bottom, items: List[Tuple[Optional[str], str, str]]) -> None:
+        sub_gs = gs_bottom.subgridspec(1, len(items), wspace=0.25)
+        for idx, (img_path, title, edge_color) in enumerate(items):
+            ax_img = fig.add_subplot(sub_gs[0, idx])
+            rgb = MorphEvaluator._load_rgb_image(img_path)
+            if rgb is not None:
+                ax_img.imshow(rgb)
+            else:
+                ax_img.text(
+                    0.5,
+                    0.5,
+                    "No image",
+                    ha="center",
+                    va="center",
+                    fontsize=9,
+                    color="#666666",
+                )
+            ax_img.set_title(title, fontsize=9, fontweight="bold", color=edge_color, pad=4)
+            ax_img.set_xticks([])
+            ax_img.set_yticks([])
+            for spine in ax_img.spines.values():
+                spine.set_edgecolor(edge_color)
+                spine.set_linewidth(2.0)
 
     # =====================================================
     # ---  Morph QA evaluation metric's implementation  ---
@@ -152,33 +192,12 @@ class MorphEvaluator:
         coords_2d_or_3d: Optional[Dict[str, Sequence[float]]] = None,
         precomputed_metrics: Optional[Dict[str, float]] = None,
         labels: Optional[Dict[str, str]] = None,
+        parent_1_img_path: Optional[str] = None,
+        parent_2_img_path: Optional[str] = None,
+        morph_img_path: Optional[str] = None,
         save_path: Optional[str] = None,
         show: bool = True,
     ) -> Tuple[plt.Figure, plt.Axes, Dict[str, float]]:
-        """
-        Plot parent_1, parent_2, and morph in 2D or 3D with connecting edges and
-        annotated quality metrics (e.g., symmetric/balance error, distances).
-
-        Args:
-            parent_emb_1: Embedding vector for parent 1.
-            parent_emb_2: Embedding vector for parent 2.
-            morph_emb: Embedding vector for the resulting morph.
-            dims: Target plot dimensionality (2 or 3).
-            reducer: Dimensionality reduction backend ('pca' or 'umap') when
-                coords_2d_or_3d is not provided.
-            metric: Distance function passed to compute_morph_QA_metric.
-            normalize: Whether to normalize embeddings in compute_morph_QA_metric.
-            coords_2d_or_3d: Optional pre-reduced coordinates dict with keys
-                'p1', 'p2', and 'morph' (each of length `dims`), allowing direct
-                use of coordinates already saved in a JSON file.
-            precomputed_metrics: Optional dict of precomputed metrics from JSON.
-            labels: Optional custom display labels for 'p1', 'p2', and 'morph'.
-            save_path: Optional file path to save the figure.
-            show: Whether to call plt.show().
-
-        Returns:
-            Tuple of (figure, axes, metrics_dict).
-        """
         if dims not in (2, 3):
             raise ValueError("dims must be either 2 or 3.")
 
@@ -194,7 +213,6 @@ class MorphEvaluator:
             )
         )
 
-        # Obtain 2D/3D coordinates either from pre-reduced input or on-the-fly projection
         if coords_2d_or_3d is not None:
             pts = np.vstack([
                 np.asarray(coords_2d_or_3d["p1"], dtype=np.float64),
@@ -203,9 +221,9 @@ class MorphEvaluator:
             ])
         else:
             raw_pts = np.vstack([
-                np.asarray(parent_emb_1, dtype=np.float64).ravel(),
-                np.asarray(parent_emb_2, dtype=np.float64).ravel(),
-                np.asarray(morph_emb, dtype=np.float64).ravel(),
+                cls.prepare_embedding(parent_emb_1, normalize=False),
+                cls.prepare_embedding(parent_emb_2, normalize=False),
+                cls.prepare_embedding(morph_emb, normalize=False),
             ])
             pts = project_points_to_dims(raw_pts, n_components=dims, reducer=reducer)
 
@@ -220,11 +238,32 @@ class MorphEvaluator:
         if labels:
             lbl.update(labels)
 
+        has_images = any(p is not None for p in (parent_1_img_path, parent_2_img_path, morph_img_path))
         is_3d = dims == 3
-        fig = plt.figure(figsize=(10, 7) if is_3d else (9, 6))
-        ax = fig.add_subplot(111, projection="3d" if is_3d else None)
 
-        # Helper to plot a segment between two 2D or 3D points
+        if has_images:
+            fig = plt.figure(figsize=(10.5, 9.5) if is_3d else (9.5, 8.8))
+            gs = GridSpec(
+                2,
+                1,
+                figure=fig,
+                height_ratios=[3.2, 1.35],
+                hspace=0.32,
+            )
+            ax = fig.add_subplot(gs[0, 0], projection="3d" if is_3d else None)
+            cls._render_reference_strip(
+                fig=fig,
+                gs_bottom=gs[1, 0],
+                items=[
+                    (parent_1_img_path, lbl["p1"], "#1f77b4"),
+                    (parent_2_img_path, lbl["p2"], "#ff7f0e"),
+                    (morph_img_path, lbl["morph"], "#2ca02c"),
+                ],
+            )
+        else:
+            fig = plt.figure(figsize=(10, 7) if is_3d else (9, 6))
+            ax = fig.add_subplot(111, projection="3d" if is_3d else None)
+
         def _plot_segment(a, b, **kwargs):
             if is_3d:
                 ax.plot([a[0], b[0]], [a[1], b[1]], [a[2], b[2]], **kwargs)
@@ -254,7 +293,6 @@ class MorphEvaluator:
                     bbox=dict(boxstyle="round,pad=0.2", fc="white", ec=color, alpha=0.85),
                 )
 
-        # Scatter parent and morph points
         scatter_cfg = [
             (p1_pt, "#1f77b4", "o", 90, lbl["p1"]),
             (p2_pt, "#ff7f0e", "s", 90, lbl["p2"]),
@@ -275,13 +313,11 @@ class MorphEvaluator:
                     fontweight="bold",
                 )
 
-        # Plot parent-to-parent baseline and morph-to-parent edges
         _plot_segment(p1_pt, p2_pt, linestyle="--", color="#666666", linewidth=1.5, label="Parent Baseline")
         _plot_segment(m_pt, p1_pt, linestyle="-", color="#1f77b4", linewidth=1.5, alpha=0.85)
         _plot_segment(m_pt, p2_pt, linestyle="-", color="#ff7f0e", linewidth=1.5, alpha=0.85)
         _plot_segment(m_pt, mid_pt, linestyle=":", color="#9467bd", linewidth=1.4, label="To Midpoint")
 
-        # Annotate edge distances and balance error
         _annotate_midpoint(
             p1_pt,
             p2_pt,
@@ -301,7 +337,6 @@ class MorphEvaluator:
             color="#d95f02",
         )
 
-        # Summary box with additional QA metrics
         summary_text = (
             f"morph_qa_score: {metrics['morph_qa_score']:.4f}\n"
             f"balance_error: {metrics['balance_error']:.4f}\n"
@@ -310,7 +345,7 @@ class MorphEvaluator:
         )
         fig.text(
             0.02,
-            0.02,
+            0.015,
             summary_text,
             fontsize=8.5,
             family="monospace",
@@ -324,7 +359,9 @@ class MorphEvaluator:
         if is_3d:
             ax.set_zlabel("Dim 3")
         ax.legend(loc="upper right")
-        fig.tight_layout(rect=[0.0, 0.12, 1.0, 1.0])
+
+        bottom_margin = 0.14 if has_images else 0.12
+        fig.subplots_adjust(left=0.08, right=0.96, top=0.94, bottom=bottom_margin)
 
         if save_path:
             fig.savefig(save_path, dpi=300)
@@ -344,6 +381,8 @@ class MorphEvaluator:
         normalize: bool = False,
         color_by: Literal["cluster", "balance_error", "morph_qa_score"] = "cluster",
         connect_to_parents: bool = True,
+        show_sample_images: bool = False,
+        sample_index: int = 0,
         save_path: Optional[str] = None,
         show: bool = True,
     ) -> Tuple[plt.Figure, plt.Axes, pd.DataFrame]:
@@ -385,7 +424,6 @@ class MorphEvaluator:
             for r in records
         )
 
-        # Build coordinate matrix for all points if not already projected
         if has_precomputed_coords:
             all_pts = []
             for r in records:
@@ -396,9 +434,9 @@ class MorphEvaluator:
             raw_vectors = []
             for r in records:
                 raw_vectors.extend([
-                    np.asarray(r["parent_1"], dtype=np.float64).ravel(),
-                    np.asarray(r["parent_2"], dtype=np.float64).ravel(),
-                    np.asarray(r["morph"], dtype=np.float64).ravel(),
+                    cls.prepare_embedding(r["parent_1"], normalize=False),
+                    cls.prepare_embedding(r["parent_2"], normalize=False),
+                    cls.prepare_embedding(r["morph"], normalize=False),
                 ])
             projected = project_points_to_dims(
                 np.vstack(raw_vectors),
@@ -406,9 +444,30 @@ class MorphEvaluator:
                 reducer=reducer,
             )
 
+        sample_rec = records[min(max(sample_index, 0), len(records) - 1)]
+        has_strip = show_sample_images and any(
+            sample_rec.get(k) is not None
+            for k in ("parent_1_path", "parent_2_path", "morph_path")
+        )
+
         is_3d = dims == 3
-        fig = plt.figure(figsize=(11, 8) if is_3d else (10, 7))
-        ax = fig.add_subplot(111, projection="3d" if is_3d else None)
+        if has_strip:
+            fig = plt.figure(figsize=(11.5, 10.2) if is_3d else (10.5, 9.2))
+            gs = GridSpec(2, 1, figure=fig, height_ratios=[3.2, 1.3], hspace=0.32)
+            ax = fig.add_subplot(gs[0, 0], projection="3d" if is_3d else None)
+            sample_id = sample_rec.get("id", f"Sample #{sample_index}")
+            cls._render_reference_strip(
+                fig=fig,
+                gs_bottom=gs[1, 0],
+                items=[
+                    (sample_rec.get("parent_1_path"), f"{sample_id} · P1", "#1f77b4"),
+                    (sample_rec.get("parent_2_path"), f"{sample_id} · P2", "#ff7f0e"),
+                    (sample_rec.get("morph_path"), f"{sample_id} · Morph", "#2ca02c"),
+                ],
+            )
+        else:
+            fig = plt.figure(figsize=(11, 8) if is_3d else (10, 7))
+            ax = fig.add_subplot(111, projection="3d" if is_3d else None)
 
         rows = []
         numeric_values = []
@@ -440,7 +499,6 @@ class MorphEvaluator:
                 **qa,
             })
 
-        # Color mapping for morphs
         if color_by in ("balance_error", "morph_qa_score"):
             vals = np.asarray(numeric_values, dtype=np.float64)
             cmap = plt.cm.viridis
@@ -458,7 +516,6 @@ class MorphEvaluator:
             color_map = {c: palette[i % len(palette)] for i, c in enumerate(unique_clusters)}
             morph_colors = [color_map[c] for c in cluster_labels]
 
-        # Draw parents (faint background markers) and morphs + connecting edges
         for idx in range(len(records)):
             base = idx * 3
             p1_pt, p2_pt, m_pt = projected[base], projected[base + 1], projected[base + 2]
@@ -483,7 +540,6 @@ class MorphEvaluator:
                     ax.plot([m_pt[0], p2_pt[0]], [m_pt[1], p2_pt[1]],
                             color=m_color, linestyle="--", linewidth=0.9, alpha=0.45, zorder=2)
 
-        # Legend entry for cluster coloring if applicable
         if color_by == "cluster":
             unique_clusters = list(dict.fromkeys(cluster_labels))
             palette = plt.cm.tab10(np.linspace(0, 1, max(1, len(unique_clusters))))
@@ -500,7 +556,11 @@ class MorphEvaluator:
         ax.set_ylabel("Dim 2")
         if is_3d:
             ax.set_zlabel("Dim 3")
-        fig.tight_layout()
+
+        if has_strip:
+            fig.subplots_adjust(left=0.08, right=0.96, top=0.94, bottom=0.06)
+        else:
+            fig.tight_layout()
 
         if save_path:
             fig.savefig(save_path, dpi=300)

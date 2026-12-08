@@ -12,6 +12,7 @@ from src.face_morphing.pipeline.MorphEvaluator import MorphEvaluator
 parent_1_file_path = "data/test_data/Sb2.png"
 parent_2_file_path = "data/test_data/Sb1.png"
 morph_output_file_path = "morph_tester_eval.png"
+morph_alpha = 0.5
 plots_dir = Path("morph_qa_plots")
 plots_dir.mkdir(parents=True, exist_ok=True)
 
@@ -20,7 +21,7 @@ params = Namespace(
     Sb1=parent_1_file_path,
     Sb2=parent_2_file_path,
     Morph=morph_output_file_path,
-    Alpha=0.5,
+    Alpha=morph_alpha,
 )
 LIB_MorphGAN.MorphFace(params)
 
@@ -77,7 +78,10 @@ MorphEvaluator.plot_morph_pair_geometry(
     reducer="pca",
     metric=distance.cosine,
     precomputed_metrics=metrics_cosine,
-    labels={"p1": "Parent 1 (Sb2)", "p2": "Parent 2 (Sb1)", "morph": "Morph (alpha=0.5)"},
+    labels={"p1": "Parent 1 (Sb2)", "p2": "Parent 2 (Sb1)", "morph": f"Morph (alpha={morph_alpha})"},
+    parent_1_img_path=parent_1_file_path,
+    parent_2_img_path=parent_2_file_path,
+    morph_img_path=morph_output_file_path,
     save_path=str(plots_dir / "morph_pair_2d_cosine.png"),
     show=False,
 )
@@ -90,8 +94,11 @@ MorphEvaluator.plot_morph_pair_geometry(
     reducer="pca",
     metric=distance.cosine,
     precomputed_metrics=metrics_cosine,
-    labels={"p1": "Parent 1 (Sb2)", "p2": "Parent 2 (Sb1)", "morph": "Morph (alpha=0.5)"},
-    save_path=str(plots_dir / "morph_pair_3d_cosine.png"),
+    labels={"p1": "Parent 1 (Sb2)", "p2": "Parent 2 (Sb1)", "morph": f"Morph (alpha={morph_alpha})"},
+    parent_1_img_path=parent_1_file_path,
+    parent_2_img_path=parent_2_file_path,
+    morph_img_path=morph_output_file_path,
+    save_path=str(plots_dir / "morph_pair_2d_cosine.png"),
     show=False,
 )
 
