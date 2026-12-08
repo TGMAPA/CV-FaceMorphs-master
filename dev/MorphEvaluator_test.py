@@ -88,7 +88,7 @@ def exec_morph_evalutor_test(
         parent_1_img_path=parent_1_file_path,
         parent_2_img_path=parent_2_file_path,
         morph_img_path=morph_output_file_path,
-        save_path=str(plots_dir / exp_title + "_morph_pair_2d_cosine.png"),
+        save_path=str(plots_dir / f"{exp_title}_morph_pair_2d_cosine.png"),
         show=False,
     )
 
@@ -104,7 +104,7 @@ def exec_morph_evalutor_test(
         parent_1_img_path=parent_1_file_path,
         parent_2_img_path=parent_2_file_path,
         morph_img_path=morph_output_file_path,
-        save_path=str(plots_dir / exp_title + "_morph_pair_3d_cosine.png"),
+        save_path=str(plots_dir / f"{exp_title}_morph_pair_3d_cosine.png"),
         show=False,
     )
 
@@ -125,14 +125,14 @@ def exec_morph_evalutor_test(
         reducer="pca",
         metric=distance.cosine,
         color_by="cluster",
-        save_path=str(plots_dir / exp_title + "_cluster_morphs_2d_cosine.png"),
+        save_path=str(plots_dir / f"{exp_title}_cluster_morphs_2d_cosine.png"),
         show=False,
     )
     print("Summary DataFrame:\n", summary_df)
 
 
 def main():
-    for alpha in [0,0.2,0.4,0.6,0.8,1]:
+    for alpha in [0.1,0.2,0.3,0.4,0.5,0.6,0.7,0.8,0.9]:
         exec_morph_evalutor_test(
             parent_1_file_path = "data/test_data/Sb2.png",
             parent_2_file_path = "data/test_data/Sb1.png",
