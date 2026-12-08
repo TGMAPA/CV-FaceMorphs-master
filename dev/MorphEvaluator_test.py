@@ -98,7 +98,7 @@ MorphEvaluator.plot_morph_pair_geometry(
     parent_1_img_path=parent_1_file_path,
     parent_2_img_path=parent_2_file_path,
     morph_img_path=morph_output_file_path,
-    save_path=str(plots_dir / "morph_pair_2d_cosine.png"),
+    save_path=str(plots_dir / "morph_pair_3d_cosine.png"),
     show=False,
 )
 
